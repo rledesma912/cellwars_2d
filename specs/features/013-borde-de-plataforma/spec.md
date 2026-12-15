@@ -10,7 +10,7 @@ updated: 2026-12-15
 # Feature 013: borde de plataforma
 
 - Origen: pedido del desarrollador, 2026-12-15, con captura de Elyon parado en el aire al borde de un piso. GDD `vision.md`, pilar "Control preciso y deliberado".
-- Vía: completa (toca el motor, el nodo, la animación y el debug; tiene `[feel]`)
+- Vía: completa (toca el motor, el nodo, la animación, el arte y el debug; tiene `[feel]`)
 - Spike: no hace falta. La técnica es conocida, se simuló con la física real y todo se ajusta en el `.tres`.
 - Depende de F012 (PR #34): las dos tocan `player.gd` y `player_animation.gd`. La implementación empieza con F012 ya en `develop`.
 
@@ -43,17 +43,17 @@ Se toma de Prince of Persia que el centro decida si cae y que el empujón sea di
 
 | Situación | Qué pasa |
 |---|---|
-| Parado | Nunca queda con un pie en el aire: retrocede hasta apoyar los dos |
+| Parado | Nunca queda con un pie en el aire: da un paso hacia la plataforma hasta apoyar los dos |
 | Corre y suelta | Frena en el borde y acomoda los pies |
 | Corre sin soltar | Cae, como hoy |
 | Salta y cae en la esquina | Yendo hacia la plataforma, se sube; si no, la roza y sigue cayendo |
-| Rueda | Conserva la velocidad: si llega al borde, cae; si termina antes, acomoda los pies |
+| Rueda | Conserva la velocidad: si llega al borde, cae girando y se endereza en el aire; si termina antes, acomoda los pies |
 | Recibe un empujón (a futuro) | Fuerte, lo tira; débil, queda arriba y acomoda los pies |
 
 ## Fuera de alcance
 
 - **El disparo enemigo que lo tira hacia atrás.** Todavía no hay enemigos ni daño. Esta feature deja lista la regla (AC06). Cuánto empuja un golpe, la pérdida de control, la pose de caer de espaldas y morir en el borde van al spike de combate (anotado en `backlog.md`).
-- Pose de equilibrio al borde, colgarse de bordes y trepar.
+- Pose de equilibrio al borde (el desarrollador eligió retroceder, 2026-12-15), colgarse de bordes y trepar.
 - Cambiar la caja de 34 × 82, la altura del salto, la carrera, el coyote time o el jump buffer.
 - El cuerpo muerto que asoma por un borde.
 
@@ -72,21 +72,29 @@ Lógica pura (`game/systems/player/`):
   - d = 5, cayendo derecho o hacia la derecha → roza: no aterriza y la altura de la caída sigue sumando;
   - d = 5, moviéndose o apretando hacia la izquierda → aterriza.
 - F013-AC06 [unit] **Solo se retiene lo previsto.** Quieto, frenando y recuperándose son los únicos estados que se retienen. Correr, rodar, girar, preparar el salto, en el aire y morir no, y un estado nuevo, como el de un golpe, tampoco salvo que se lo agregue a propósito.
-- F013-AC07 [unit] **Animación al acomodarse:** de frente al vacío, `frenar`; de espaldas, `arrancar`.
+- F013-AC07 [unit] **Animación al acomodarse:** de frente al vacío, `borde_retroceder`; de espaldas, `borde_adelantar`. El cuadro sale de la **distancia recorrida** y no del tiempo: al empezar, el primero; a mitad de camino, el del medio; al llegar, el último.
+- F013-AC08 [unit] **Animación al caer rodando:** si dejó el piso rodando, en el aire se ve `rodar_caer` durante `roll_fall_time` y después `caer` (o `caer_largo`). Si dejó el piso de otra forma, se ve `caer` como hoy.
 
 En el juego:
 
-- F013-AC08 [manual] **Parado:** en cualquier borde, de frente o de espaldas al vacío, Elyon termina quieto con los dos pies sobre el piso, sin temblar ni ir y venir.
-- F013-AC09 [manual] **Corriendo y soltando:** si suelta antes de que el cuerpo deje el piso, no cae: frena y acomoda los pies en menos de 0,4 s.
-- F013-AC10 [manual] **Corriendo sin soltar:** cae, y desde que el centro pasa 4 px del borde tarda como mucho 5 pasos en dejar el piso, también con el stick a medias.
-- F013-AC11 [manual] **Saltar desde el borde:** el salto corriendo llega igual de lejos y sale igual de tarde que antes. Acomodarse se interrumpe al instante con saltar, correr o darse vuelta, y se puede disparar mientras tanto.
-- F013-AC12 [manual] **Llegar saltando:** lo que hoy se alcanza yendo hacia la plataforma se sigue alcanzando. Las 3 salas de prueba se recorren enteras.
-- F013-AC13 [manual] **Rozar una esquina:** al caer pegado a un borde sin ir hacia él, sigue de largo sin frenarse ni mostrar el aterrizaje.
-- F013-AC14 [manual] **Rodando:** si llega al borde, cae. Si termina de rodar cerca, acomoda los pies.
-- F013-AC15 [manual] **Pasar de sala:** el límite de la pantalla no es un borde. Pasar de sala, o quedarse parado justo en el paso, funciona como hoy.
-- F013-AC16 [manual] **Debug:** F3 muestra de qué lado está el vacío y si se está acomodando, saliendo del borde o rozando.
-- F013-AC17 [feel] Frenar y acomodarse al borde se ve natural y no se siente como que el juego le saca el control al jugador.
-- F013-AC18 [feel] Caerse por un borde se siente justo: pasa cuando uno lo hizo, y nunca por frenar cerca.
+- F013-AC09 [manual] **Parado:** en cualquier borde, de frente o de espaldas al vacío, Elyon termina quieto con los dos pies sobre el piso, sin temblar ni ir y venir.
+- F013-AC10 [manual] **Corriendo y soltando:** si suelta antes de que el cuerpo deje el piso, no cae: frena y acomoda los pies en menos de 0,4 s.
+- F013-AC11 [manual] **Corriendo sin soltar:** cae, y desde que el centro pasa 4 px del borde tarda como mucho 5 pasos en dejar el piso, también con el stick a medias.
+- F013-AC12 [manual] **Saltar desde el borde:** el salto corriendo llega igual de lejos y sale igual de tarde que antes. Acomodarse se interrumpe al instante con saltar, correr o darse vuelta, y se puede disparar mientras tanto: el tiro sale, y la pose de disparo se ve al terminar el paso, para que Elyon no patine.
+- F013-AC13 [manual] **Llegar saltando:** lo que hoy se alcanza yendo hacia la plataforma se sigue alcanzando. Las 3 salas de prueba se recorren enteras.
+- F013-AC14 [manual] **Rozar una esquina:** al caer pegado a un borde sin ir hacia él, sigue de largo sin frenarse ni mostrar el aterrizaje.
+- F013-AC15 [manual] **Rodando:** si llega al borde, cae. Si termina de rodar cerca, acomoda los pies.
+- F013-AC16 [manual] **Pasar de sala:** el límite de la pantalla no es un borde. Pasar de sala, o quedarse parado justo en el paso, funciona como hoy.
+- F013-AC17 [manual] **Debug:** F3 muestra de qué lado está el vacío y si se está acomodando, saliendo del borde o rozando.
+- F013-AC18 [feel] Frenar y acomodarse al borde se ve natural y no se siente como que el juego le saca el control al jugador.
+- F013-AC19 [feel] Caerse por un borde se siente justo: pasa cuando uno lo hizo, y nunca por frenar cerca.
+
+Arte (ver "Arte"):
+
+- F013-AC20 [unit] `elyon_frames.tres` tiene `borde_retroceder`, `borde_adelantar` y `rodar_caer`, con cuadros de 144 × 144.
+- F013-AC21 [feel] `borde_retroceder` y `borde_adelantar` se ven como un paso con peso: cada pie se apoya y no patina, y enganchan con `quieto` sin saltos.
+- F013-AC22 [feel] `rodar_caer` se ve como un solo movimiento: el giro sigue en el aire y Elyon se endereza, sin pasar de golpe de cabeza abajo a parado.
+- F013-AC23 [feel] Los tres dibujos tienen la calidad del resto de Elyon: mismas proporciones, paleta, traje, mochila, manguera y arma.
 
 ## Números verificados
 
@@ -104,10 +112,51 @@ Simulado con el motor y la física de Godot en pasos de 1/60 s, con los valores 
 | Empujón hacia atrás de 200 px/s, a 21 px del borde | – | Queda arriba y acomoda los pies |
 | Empujón hacia atrás de 300 px/s, a 21 px del borde | – | Cae de espaldas |
 
+Detección del borde, medida en la sala de prueba 1 con Godot 4.7.2 en la PC de desarrollo:
+
+| Consulta | Costo | Resultado |
+|---|---|---|
+| Rayo hacia abajo (`RayCast2D`) | 0,3 µs | Encuentra bien los bordes y no falla en las uniones entre baldosas |
+| Rayo horizontal justo debajo del nivel del piso | 0,7 µs como consulta directa | Da el borde exacto: 920,0 px |
+| Probar la caja entera (`test_move`) | 5,1 µs | No distingue los pies |
+| `move_and_slide()`, que ya se usa | 2,9 µs | – |
+
+Un paso de física dura 16 667 µs: tres o cuatro rayos no pesan en el rendimiento.
+
 La velocidad de acomodarse tiene que ser un desplazamiento aparte de la velocidad del motor. Sumada a ella, el motor la sigue frenando al llegar y Elyon se pasa, hasta 22 px con `ledge_settle_speed` en 240.
+
+## Arte
+
+Tres animaciones nuevas. Hoy no hay dibujos para esto: `frenar` hacia atrás se vería patinar, y pasar de rodar a `caer` salta de cabeza abajo a parado en un cuadro.
+
+| Animación | Qué muestra | Duración |
+|---|---|---|
+| `borde_retroceder` | De frente al vacío: el peso va hacia atrás, apoya el pie trasero, trae el de adelante y queda en `quieto` | La marca la distancia: hasta 36 px, unos 0,3 s |
+| `borde_adelantar` | De espaldas al vacío: un paso hacia adelante que saca el talón del borde y queda en `quieto` | Igual |
+| `rodar_caer` | Termina el giro en el aire, se abre y queda en la pose de `caer` | `roll_fall_time` |
+
+- **Origen:** `cw2d-art`, con el mismo proceso que el resto de Elyon (poses sobre su modelo 3D). Nada dibujado por fuera de ese proceso.
+- **`rodar_caer` empalma con cualquier cuadro de `rodar`:** el borde puede llegar en cualquier momento del giro. En el aire el cuerpo gira alrededor de su centro, no apoyado en el piso.
+- **Nada entra sin aprobación.** Cada animación se muestra al desarrollador en movimiento, a tamaño y velocidad de juego, al borde de una plataforma y hacia los dos lados. Entra al juego recién con su aprobación explícita.
+- **Orden:** primero las reglas con animaciones provisorias que ya existen; con el movimiento probado, el arte final. Así las poses se hacen sobre distancias y tiempos definitivos. **La feature no se cierra con arte provisorio.**
+
+## Requisitos técnicos
+
+De la documentación de Godot 4.7 y de las medidas de arriba. El plan los baja a código:
+
+- **Movimiento en un solo lugar:** todo en `_physics_process`, a 60 pasos por segundo, y un solo `move_and_slide()` por paso.
+- **Las reglas, en lógica pura:** el nodo solo mira dónde hay piso y aplica el resultado.
+- **Rayos actualizados en el momento:** `RayCast2D` se calcula una vez por paso y guarda ese resultado. Como Elyon se mueve después, hay que refrescarlo con `force_raycast_update()` o usar una consulta directa; si no, decide con la posición anterior.
+- **Solo la capa 1, "mundo":** los rayos no ven proyectiles ni futuros enemigos. `hit_from_inside` va activado, porque contra una pared el rayo arranca adentro de ella.
+- **Distancia exacta al borde:** el paso termina justo con los pies apoyados, sin pasarse ni temblar.
+- **Nunca atravesar paredes:** correr el cuerpo en la esquina (hasta 13 px) respeta las colisiones. Si no hay lugar, no se corre.
+- **Una sola caja, sin escalarla ni cambiarla** según la animación.
+- **Sin trabajo de más:** los rayos se consultan solo en el piso o al tocarlo, y sin crear objetos nuevos en cada paso.
 
 ## Casos límite
 
+- **Toca el piso antes de terminar `rodar_caer`** (un escalón bajo): pasa por `aterrizar`, no directo a `quieto`. Es solo visual: no quita el control.
+- **Cae de alto después de rodar:** al tocar el piso valen las reglas de siempre, y puede volver a rodar.
 - **Suelta cuando el cuerpo ya dejó el piso:** cae, con el coyote time de siempre.
 - **Preparar el salto en el borde:** no se retiene ni se empuja. Si el impulso lo saca del piso, vale la regla de F004.
 - **Frenar para darse vuelta en el borde:** apretar hacia la plataforma cuenta como no ir al vacío, así que lo retiene y después gira.
@@ -127,13 +176,15 @@ Grupo "Borde" nuevo en `PlayerMovementConfig`. Los valores iniciales van por def
 | `ledge_max_overhang` | float (px) | 4 | 2 – 8 |
 | `ledge_settle_speed` | float (px/s) | 120 | 90 – 240 |
 | `ledge_drop_speed` | float (px/s) | 215 | 200 – 300 |
+| `roll_fall_time` | float (s) | 0,2 | 0,12 – 0,25 |
 
 - `ledge_foot_reach`: a qué distancia del centro tiene que haber piso, de cada lado. 19 es la punta del pie de adelante en `quieto`.
 - `ledge_max_overhang`: cuánto puede pasar el centro del borde antes de empezar a caer.
+- `roll_fall_time`: cuánto tarda en enderezarse al caer rodando. Caer 4 baldosas lleva 0,27 s, así que con 0,2 s llega derecho al piso.
 
 ## Preguntas abiertas
 
-Las dos traen una propuesta, ya escrita arriba. Las cierra el desarrollador al aprobar:
+Ninguna. Resueltas por el desarrollador el 2026-12-15:
 
-1. **Parado al borde: ¿retrocede o hace equilibrio?** Propuesta: retrocede. Cumple "nunca en el aire" sin arte nuevo. El equilibrio (Sonic, Celeste) deja pararse más cerca del vacío, pero necesita dos poses y mantiene un pie en el aire.
-2. **Rodando hacia el borde: ¿cae o se frena?** Propuesta: cae, como definió F009. El riesgo es que el jugador no tiene control mientras rueda; frenarlo sería más amable, pero corta el impulso en seco.
+1. Parado al borde, retrocede, con arte propio sujeto a su aprobación.
+2. Rodando hacia el borde, cae, también con arte propio.
