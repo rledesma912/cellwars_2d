@@ -37,7 +37,7 @@ Se toma de Prince of Persia que el centro decida si cae y que el empujón sea di
 **d** es cuánto pasó el centro de Elyon del borde: negativo, adentro; positivo, sobre el vacío.
 
 1. **El jugador decide caerse.** Con la dirección apretada hacia el vacío, Elyon sigue y cae.
-2. **Sin dirección hacia el vacío, el borde lo retiene.** Frena antes de caer y retrocede hasta tener los dos pies en el piso.
+2. **Sin dirección hacia el vacío, el borde lo retiene.** Frena con su peso, pero nunca más allá de donde todavía le queda un pie apoyado. Ahí pierde el equilibrio un instante y da un paso hasta tener los dos pies en el piso. Si suelta cuando ya no le queda ningún pie apoyado, cae: volver desde ahí sería caminar por el aire.
 3. **Lo que no controla el jugador no se retiene.** Rodar y, cuando exista, un golpe que lo empuja lo pueden tirar.
 4. **Al caer sobre una esquina decide el centro.** Si casi todo el cuerpo está afuera, la roza y sigue cayendo, salvo que vaya hacia la plataforma.
 
@@ -64,21 +64,26 @@ Valores de la tabla de tuning, pasos de 1/60 s. El vacío está a la derecha; a 
 Lógica pura (`game/systems/player/`):
 
 - F013-AC01 [unit] **De qué lado falta piso.** Con piso bajo los dos pies, no hay borde. Con piso bajo uno solo, el vacío está del otro lado. Sin piso bajo ninguno de los dos pero sí bajo el centro, no hay que acomodarse.
-- F013-AC02 [unit] **Retener.** Quieto, frenando o recuperándose, con vacío a la derecha y sin apretar derecha → la velocidad de carrera queda en 0 y se desplaza hacia la izquierda a `ledge_settle_speed`. Con piso bajo los dos pies, ese desplazamiento es 0.
-- F013-AC03 [unit] **Dejar caer.** Con la derecha apretada y vacío a la derecha, no retiene ni frena.
-- F013-AC04 [unit] **No quedarse flotando al salir.** Corriendo o rodando hacia el vacío con d > `ledge_max_overhang`, se desplaza al menos a `ledge_drop_speed`. Su velocidad propia no cambia: a 43 px/s sale empujado, pero cae con 43 px/s.
+- F013-AC02 [unit] **Retener.** Quieto, frenando o recuperándose, sin apretar hacia el vacío y con d ≤ `ledge_max_overhang`:
+  - si todavía avanza, frena con su desaceleración normal, o más fuerte si hace falta para que d no pase de `ledge_max_overhang`;
+  - ya detenido, espera `ledge_catch_time` y se desplaza hacia la plataforma a `ledge_settle_speed`, hasta d = −`ledge_foot_reach` exacto;
+  - hasta 3 px de más en el pie de adelante cuentan como apoyado: no se acomoda.
+- F013-AC03 [unit] **Dejar caer.** No retiene ni frena:
+  - con la dirección apretada hacia el vacío;
+  - si suelta con d > `ledge_max_overhang` y no se mueve hacia la plataforma.
+- F013-AC04 [unit] **No quedarse flotando al salir.** Corriendo, rodando o frenando hacia el vacío con d > `ledge_max_overhang`, se desplaza al menos a `ledge_drop_speed`. Su velocidad propia no cambia: a 43 px/s sale empujado, pero cae con 43 px/s.
 - F013-AC05 [unit] **Caer sobre una esquina:**
   - d = 4 → aterriza;
   - d = 5, cayendo derecho o hacia la derecha → roza: no aterriza y la altura de la caída sigue sumando;
-  - d = 5, moviéndose o apretando hacia la izquierda → aterriza.
+  - d = 5, moviéndose o apretando hacia la izquierda → aterriza, y termina de subirse aunque suelte.
 - F013-AC06 [unit] **Solo se retiene lo previsto.** Quieto, frenando y recuperándose son los únicos estados que se retienen. Correr, rodar, girar, preparar el salto, en el aire y morir no, y un estado nuevo, como el de un golpe, tampoco salvo que se lo agregue a propósito.
-- F013-AC07 [unit] **Animación al acomodarse:** de frente al vacío, `borde_retroceder`; de espaldas, `borde_adelantar`. El cuadro sale de la **distancia recorrida** y no del tiempo: al empezar, el primero; a mitad de camino, el del medio; al llegar, el último.
-- F013-AC08 [unit] **Animación al caer rodando:** si dejó el piso rodando, en el aire se ve `rodar_caer` durante `roll_fall_time` y después `caer` (o `caer_largo`). Si dejó el piso de otra forma, se ve `caer` como hoy.
+- F013-AC07 [unit] **Animación al acomodarse:** de frente al vacío, `borde_retroceder`; de espaldas, `borde_adelantar`. El cuadro sale de la **distancia que falta** y no del tiempo: el primero durante `ledge_catch_time`; después uno por cada cuarto del recorrido; al llegar, el último durante 0,08 s. Hay tres largos de paso (8, 16 y 23 px) y se usa el más parecido al recorrido. Así los pies no patinan.
+- F013-AC08 [unit] **Animación al caer rodando:** si dejó el piso rodando, en el aire sigue `rodar_caer` desde el cuadro que continúa la vuelta, a `roll_fall_time` / 5 por cuadro, y después `caer` (o `caer_largo`). Si recién empezaba a inclinarse (primer cuadro de `rodar`), o si dejó el piso de otra forma, va directo a `caer`.
 
 En el juego:
 
 - F013-AC09 [manual] **Parado:** en cualquier borde, de frente o de espaldas al vacío, Elyon termina quieto con los dos pies sobre el piso, sin temblar ni ir y venir.
-- F013-AC10 [manual] **Corriendo y soltando:** si suelta antes de que el cuerpo deje el piso, no cae: frena y acomoda los pies en menos de 0,4 s.
+- F013-AC10 [manual] **Corriendo y soltando:** si suelta con el centro a 4 px del borde o menos, no cae. Desde que suelta hasta tener los dos pies apoyados pasan menos de 0,4 s.
 - F013-AC11 [manual] **Corriendo sin soltar:** cae, y desde que el centro pasa 4 px del borde tarda como mucho 5 pasos en dejar el piso, también con el stick a medias.
 - F013-AC12 [manual] **Saltar desde el borde:** el salto corriendo llega igual de lejos y sale igual de tarde que antes. Acomodarse se interrumpe al instante con saltar, correr o darse vuelta, y se puede disparar mientras tanto: el tiro sale, y la pose de disparo se ve al terminar el paso, para que Elyon no patine.
 - F013-AC13 [manual] **Llegar saltando:** lo que hoy se alcanza yendo hacia la plataforma se sigue alcanzando. Las 3 salas de prueba se recorren enteras.
@@ -102,9 +107,9 @@ Simulado con el motor y la física de Godot en pasos de 1/60 s, con los valores 
 
 | Caso | Hoy | Con la regla |
 |---|---|---|
-| Suelta a los −7 px | Queda con el centro 4 px afuera | Queda a 19 px del borde, en 6 pasos |
-| Suelta a los +3 px | Queda 14 px afuera (la captura) | Queda a 19 px del borde, en 11 pasos |
-| Suelta a los +11 px | Cae | Queda a 19 px del borde, en 15 pasos (0,25 s) |
+| Suelta a los −9 px | Queda con el centro unos 3 px afuera | Frena a +2 px y queda a 19 px del borde, en 0,37 s |
+| Suelta a los +2 px | Queda 13 px afuera (la captura) | Queda a 19 px del borde, en 0,27 s |
+| Suelta a los +11 px | Cae | Cae: ya no tiene ningún pie apoyado |
 | Corre a 215 px/s sin soltar | 3 pasos con el centro a más de 4 px | Igual |
 | Stick apenas inclinado (43 px/s) | 18 pasos | 4 pasos |
 | Rueda a 215 px/s | – | Cae, 5 pasos |
@@ -131,10 +136,11 @@ Tres animaciones nuevas. Hoy no hay dibujos para esto: `frenar` hacia atrás se 
 
 | Animación | Qué muestra | Duración |
 |---|---|---|
-| `borde_retroceder` | De frente al vacío: el peso va hacia atrás, apoya el pie trasero, trae el de adelante y queda en `quieto` | La marca la distancia: hasta 36 px, unos 0,3 s |
-| `borde_adelantar` | De espaldas al vacío: un paso hacia adelante que saca el talón del borde y queda en `quieto` | Igual |
-| `rodar_caer` | Termina el giro en el aire, se abre y queda en la pose de `caer` | `roll_fall_time` |
+| `borde_retroceder` | De frente al vacío: se le va el cuerpo hacia atrás, vuelve el pie que quedó en el aire y después acomoda el otro | 6 cuadros; hasta 0,06 s de desequilibrio + 0,19 s de paso + 0,08 s para asentarse |
+| `borde_adelantar` | De espaldas al vacío: el pie de atrás sale del borde hacia adelante y después avanza el otro | Igual |
+| `rodar_caer` | Sigue la vuelta en el aire, se abre y empalma con `caer` | 5 cuadros en `roll_fall_time` |
 
+- **Propuesta:** dibujada el 2026-12-15, **sin aprobar**. Está en la branch local `elyon2/borde` de `cw2d-art`.
 - **Origen:** `cw2d-art`, con el mismo proceso que el resto de Elyon (poses sobre su modelo 3D). Nada dibujado por fuera de ese proceso.
 - **`rodar_caer` empalma con cualquier cuadro de `rodar`:** el borde puede llegar en cualquier momento del giro. En el aire el cuerpo gira alrededor de su centro, no apoyado en el piso.
 - **Nada entra sin aprobación.** Cada animación se muestra al desarrollador en movimiento, a tamaño y velocidad de juego, al borde de una plataforma y hacia los dos lados. Entra al juego recién con su aprobación explícita.
@@ -157,6 +163,7 @@ De la documentación de Godot 4.7 y de las medidas de arriba. El plan los baja a
 
 - **Toca el piso antes de terminar `rodar_caer`** (un escalón bajo): pasa por `aterrizar`, no directo a `quieto`. Es solo visual: no quita el control.
 - **Cae de alto después de rodar:** al tocar el piso valen las reglas de siempre, y puede volver a rodar.
+- **Se frena solo antes del borde:** si la frenada normal termina con los dos pies apoyados, no pasa nada nuevo.
 - **Suelta cuando el cuerpo ya dejó el piso:** cae, con el coyote time de siempre.
 - **Preparar el salto en el borde:** no se retiene ni se empuja. Si el impulso lo saca del piso, vale la regla de F004.
 - **Frenar para darse vuelta en el borde:** apretar hacia la plataforma cuenta como no ir al vacío, así que lo retiene y después gira.
@@ -175,11 +182,13 @@ Grupo "Borde" nuevo en `PlayerMovementConfig`. Los valores iniciales van por def
 | `ledge_foot_reach` | float (px) | 19 | 16 – 24 |
 | `ledge_max_overhang` | float (px) | 4 | 2 – 8 |
 | `ledge_settle_speed` | float (px/s) | 120 | 90 – 240 |
+| `ledge_catch_time` | float (s) | 0,06 | 0 – 0,15 |
 | `ledge_drop_speed` | float (px/s) | 215 | 200 – 300 |
 | `roll_fall_time` | float (s) | 0,2 | 0,12 – 0,25 |
 
 - `ledge_foot_reach`: a qué distancia del centro tiene que haber piso, de cada lado. 19 es la punta del pie de adelante en `quieto`.
 - `ledge_max_overhang`: cuánto puede pasar el centro del borde antes de empezar a caer.
+- `ledge_catch_time`: cuánto dura el desequilibrio antes del paso. Se interrumpe con cualquier acción.
 - `roll_fall_time`: cuánto tarda en enderezarse al caer rodando. Caer 4 baldosas lleva 0,27 s, así que con 0,2 s llega derecho al piso.
 
 ## Preguntas abiertas
