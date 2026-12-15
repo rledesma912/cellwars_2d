@@ -1,0 +1,139 @@
+---
+id: F013
+type: feature
+status: draft           # draft → approved → in-progress → done (as-built)
+superseded_by:
+links: { gdd: [G001], decisions: [D0003, D0005], spike: }
+updated: 2026-12-15
+---
+
+# Feature 013: borde de plataforma
+
+- Origen: pedido del desarrollador, 2026-12-15, con captura de Elyon parado en el aire al borde de un piso. GDD `vision.md`, pilar "Control preciso y deliberado".
+- Vía: completa (toca el motor, el nodo, la animación y el debug; tiene `[feel]`)
+- Spike: no hace falta. La técnica es conocida, se simuló con la física real y todo se ajusta en el `.tres`.
+- Depende de F012 (PR #34): las dos tocan `player.gd` y `player_animation.gd`. La implementación empieza con F012 ya en `develop`.
+
+## Objetivo
+
+Que Elyon nunca quede parado en el aire al borde de una plataforma: o tiene los dos pies apoyados, o se está cayendo.
+
+**Por qué pasa hoy.** Para Godot, Elyon es una caja de 34 px de ancho, y alcanza con que 1 px de esa caja toque el piso para que esté apoyado. Así su centro puede quedar hasta 17 px más allá del borde. Parado, los pies ocupan de 15 px atrás a 19 px adelante del centro: con el centro pasado 17 px, ninguno está sobre el piso.
+
+## Cómo lo resuelven otros juegos
+
+Leído en el código publicado de cada uno:
+
+| Juego | Qué hace |
+|---|---|
+| Prince of Persia (SDLPoP, `seg005.c` y `seg006.c`) | Mira **un solo punto**, el del peso: si ahí no hay piso, cae. El paso cuidadoso mide la distancia y termina justo en el borde. Que lo **empujen** fuera del borde es una secuencia aparte (`kid_pushed_off_ledge`) |
+| Sonic 1 (desensamblado, `01 Sonic.asm`) | Busca piso en **dos puntos**, a 9 px de cada lado. Si el centro ya está sobre el vacío y Sonic está quieto, muestra una pose de equilibrio |
+| Celeste (`Player.cs`) | Caja **angosta** (8 px). Quieto al borde, muestra una pose de borde, distinta de frente y de espaldas. En algunos movimientos corre al personaje hasta 4 px para que no se trabe en una esquina |
+
+Se toma de Prince of Persia que el centro decida si cae y que el empujón sea distinto de frenar; de Sonic, mirar el piso en dos puntos; y de Celeste, correr el cuerpo unos píxeles en la esquina. No se achica la caja: también decide el choque con paredes y hasta dónde llega un salto.
+
+## Las reglas
+
+**d** es cuánto pasó el centro de Elyon del borde: negativo, adentro; positivo, sobre el vacío.
+
+1. **El jugador decide caerse.** Con la dirección apretada hacia el vacío, Elyon sigue y cae.
+2. **Sin dirección hacia el vacío, el borde lo retiene.** Frena antes de caer y retrocede hasta tener los dos pies en el piso.
+3. **Lo que no controla el jugador no se retiene.** Rodar y, cuando exista, un golpe que lo empuja lo pueden tirar.
+4. **Al caer sobre una esquina decide el centro.** Si casi todo el cuerpo está afuera, la roza y sigue cayendo, salvo que vaya hacia la plataforma.
+
+| Situación | Qué pasa |
+|---|---|
+| Parado | Nunca queda con un pie en el aire: retrocede hasta apoyar los dos |
+| Corre y suelta | Frena en el borde y acomoda los pies |
+| Corre sin soltar | Cae, como hoy |
+| Salta y cae en la esquina | Yendo hacia la plataforma, se sube; si no, la roza y sigue cayendo |
+| Rueda | Conserva la velocidad: si llega al borde, cae; si termina antes, acomoda los pies |
+| Recibe un empujón (a futuro) | Fuerte, lo tira; débil, queda arriba y acomoda los pies |
+
+## Fuera de alcance
+
+- **El disparo enemigo que lo tira hacia atrás.** Todavía no hay enemigos ni daño. Esta feature deja lista la regla (AC06). Cuánto empuja un golpe, la pérdida de control, la pose de caer de espaldas y morir en el borde van al spike de combate (anotado en `backlog.md`).
+- Pose de equilibrio al borde, colgarse de bordes y trepar.
+- Cambiar la caja de 34 × 82, la altura del salto, la carrera, el coyote time o el jump buffer.
+- El cuerpo muerto que asoma por un borde.
+
+## Criterios de aceptación
+
+Valores de la tabla de tuning, pasos de 1/60 s. El vacío está a la derecha; a la izquierda vale lo mismo, espejado.
+
+Lógica pura (`game/systems/player/`):
+
+- F013-AC01 [unit] **De qué lado falta piso.** Con piso bajo los dos pies, no hay borde. Con piso bajo uno solo, el vacío está del otro lado. Sin piso bajo ninguno de los dos pero sí bajo el centro, no hay que acomodarse.
+- F013-AC02 [unit] **Retener.** Quieto, frenando o recuperándose, con vacío a la derecha y sin apretar derecha → la velocidad de carrera queda en 0 y se desplaza hacia la izquierda a `ledge_settle_speed`. Con piso bajo los dos pies, ese desplazamiento es 0.
+- F013-AC03 [unit] **Dejar caer.** Con la derecha apretada y vacío a la derecha, no retiene ni frena.
+- F013-AC04 [unit] **No quedarse flotando al salir.** Corriendo o rodando hacia el vacío con d > `ledge_max_overhang`, se desplaza al menos a `ledge_drop_speed`. Su velocidad propia no cambia: a 43 px/s sale empujado, pero cae con 43 px/s.
+- F013-AC05 [unit] **Caer sobre una esquina:**
+  - d = 4 → aterriza;
+  - d = 5, cayendo derecho o hacia la derecha → roza: no aterriza y la altura de la caída sigue sumando;
+  - d = 5, moviéndose o apretando hacia la izquierda → aterriza.
+- F013-AC06 [unit] **Solo se retiene lo previsto.** Quieto, frenando y recuperándose son los únicos estados que se retienen. Correr, rodar, girar, preparar el salto, en el aire y morir no, y un estado nuevo, como el de un golpe, tampoco salvo que se lo agregue a propósito.
+- F013-AC07 [unit] **Animación al acomodarse:** de frente al vacío, `frenar`; de espaldas, `arrancar`.
+
+En el juego:
+
+- F013-AC08 [manual] **Parado:** en cualquier borde, de frente o de espaldas al vacío, Elyon termina quieto con los dos pies sobre el piso, sin temblar ni ir y venir.
+- F013-AC09 [manual] **Corriendo y soltando:** si suelta antes de que el cuerpo deje el piso, no cae: frena y acomoda los pies en menos de 0,4 s.
+- F013-AC10 [manual] **Corriendo sin soltar:** cae, y desde que el centro pasa 4 px del borde tarda como mucho 5 pasos en dejar el piso, también con el stick a medias.
+- F013-AC11 [manual] **Saltar desde el borde:** el salto corriendo llega igual de lejos y sale igual de tarde que antes. Acomodarse se interrumpe al instante con saltar, correr o darse vuelta, y se puede disparar mientras tanto.
+- F013-AC12 [manual] **Llegar saltando:** lo que hoy se alcanza yendo hacia la plataforma se sigue alcanzando. Las 3 salas de prueba se recorren enteras.
+- F013-AC13 [manual] **Rozar una esquina:** al caer pegado a un borde sin ir hacia él, sigue de largo sin frenarse ni mostrar el aterrizaje.
+- F013-AC14 [manual] **Rodando:** si llega al borde, cae. Si termina de rodar cerca, acomoda los pies.
+- F013-AC15 [manual] **Pasar de sala:** el límite de la pantalla no es un borde. Pasar de sala, o quedarse parado justo en el paso, funciona como hoy.
+- F013-AC16 [manual] **Debug:** F3 muestra de qué lado está el vacío y si se está acomodando, saliendo del borde o rozando.
+- F013-AC17 [feel] Frenar y acomodarse al borde se ve natural y no se siente como que el juego le saca el control al jugador.
+- F013-AC18 [feel] Caerse por un borde se siente justo: pasa cuando uno lo hizo, y nunca por frenar cerca.
+
+## Números verificados
+
+Simulado con el motor y la física de Godot en pasos de 1/60 s, con los valores iniciales:
+
+| Caso | Hoy | Con la regla |
+|---|---|---|
+| Suelta a los −7 px | Queda con el centro 4 px afuera | Queda a 19 px del borde, en 6 pasos |
+| Suelta a los +3 px | Queda 14 px afuera (la captura) | Queda a 19 px del borde, en 11 pasos |
+| Suelta a los +11 px | Cae | Queda a 19 px del borde, en 15 pasos (0,25 s) |
+| Corre a 215 px/s sin soltar | 3 pasos con el centro a más de 4 px | Igual |
+| Stick apenas inclinado (43 px/s) | 18 pasos | 4 pasos |
+| Rueda a 215 px/s | – | Cae, 5 pasos |
+| Cae derecho en la esquina, d = 5 | – | Roza y sigue cayendo |
+| Empujón hacia atrás de 200 px/s, a 21 px del borde | – | Queda arriba y acomoda los pies |
+| Empujón hacia atrás de 300 px/s, a 21 px del borde | – | Cae de espaldas |
+
+La velocidad de acomodarse tiene que ser un desplazamiento aparte de la velocidad del motor. Sumada a ella, el motor la sigue frenando al llegar y Elyon se pasa, hasta 22 px con `ledge_settle_speed` en 240.
+
+## Casos límite
+
+- **Suelta cuando el cuerpo ya dejó el piso:** cae, con el coyote time de siempre.
+- **Preparar el salto en el borde:** no se retiene ni se empuja. Si el impulso lo saca del piso, vale la regla de F004.
+- **Frenar para darse vuelta en el borde:** apretar hacia la plataforma cuenta como no ir al vacío, así que lo retiene y después gira.
+- **Plataforma de menos de 38 px** (una baldosa): no entran los dos pies. Se acomoda hasta tener el centro sobre el piso y se queda quieto.
+- **Hueco angosto bajo el cuerpo, con los dos pies apoyados a los lados:** está apoyado, no hay borde.
+- **Cornisa angosta contra una pared:** retrocede hasta tocar la pared y se queda quieto.
+- **Escalón hacia abajo:** cuenta como borde, aunque sea de una baldosa.
+- **Caída mortal que cae en la esquina:** si roza, no muere ahí. La altura sigue sumando y decide el piso de abajo.
+
+## Parámetros de tuning (Resource)
+
+Grupo "Borde" nuevo en `PlayerMovementConfig`. Los valores iniciales van por defecto en el script, así no se toca `player_movement.tres`.
+
+| Parámetro | Tipo | Valor inicial | Rango sugerido |
+|---|---|---|---|
+| `ledge_foot_reach` | float (px) | 19 | 16 – 24 |
+| `ledge_max_overhang` | float (px) | 4 | 2 – 8 |
+| `ledge_settle_speed` | float (px/s) | 120 | 90 – 240 |
+| `ledge_drop_speed` | float (px/s) | 215 | 200 – 300 |
+
+- `ledge_foot_reach`: a qué distancia del centro tiene que haber piso, de cada lado. 19 es la punta del pie de adelante en `quieto`.
+- `ledge_max_overhang`: cuánto puede pasar el centro del borde antes de empezar a caer.
+
+## Preguntas abiertas
+
+Las dos traen una propuesta, ya escrita arriba. Las cierra el desarrollador al aprobar:
+
+1. **Parado al borde: ¿retrocede o hace equilibrio?** Propuesta: retrocede. Cumple "nunca en el aire" sin arte nuevo. El equilibrio (Sonic, Celeste) deja pararse más cerca del vacío, pero necesita dos poses y mantiene un pie en el aire.
+2. **Rodando hacia el borde: ¿cae o se frena?** Propuesta: cae, como definió F009. El riesgo es que el jugador no tiene control mientras rueda; frenarlo sería más amable, pero corta el impulso en seco.
