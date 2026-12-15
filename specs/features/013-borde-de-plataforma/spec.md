@@ -1,7 +1,7 @@
 ---
 id: F013
 type: feature
-status: draft           # draft → approved → in-progress → done (as-built)
+status: approved         # draft → approved → in-progress → done (as-built)
 superseded_by:
 links: { gdd: [G001], decisions: [D0003, D0005], spike: }
 updated: 2026-12-15
@@ -143,7 +143,7 @@ Tres animaciones nuevas. Hoy no hay dibujos para esto: `frenar` hacia atrás se 
 | `borde_adelantar` | De espaldas al vacío: el pie de atrás sale del borde hacia adelante y después avanza el otro | 6 cuadros; hasta 0,13 s de paso + 0,05 s para asentarse |
 | `rodar_caer` | Sigue la vuelta en el aire, se abre y empalma con `caer` | 5 cuadros en `roll_fall_time` |
 
-- **Propuesta:** dibujada el 2026-12-15, **sin aprobar**. Ajustada ese día a pedido del desarrollador: retrocede antes (asoma 25 %) y se adelanta más rápido. Está en la branch local `elyon2/borde` de `cw2d-art`.
+- **Aprobadas por el desarrollador el 2026-12-15,** las tres, vistas en video sobre la simulación. Están en la branch local `elyon2/borde` de `cw2d-art`. Falta verlas dentro del juego (AC21 a AC23).
 - **Origen:** `cw2d-art`, con el mismo proceso que el resto de Elyon (poses sobre su modelo 3D). Nada dibujado por fuera de ese proceso.
 - **`rodar_caer` empalma con cualquier cuadro de `rodar`:** el borde puede llegar en cualquier momento del giro. En el aire el cuerpo gira alrededor de su centro, no apoyado en el piso.
 - **Nada entra sin aprobación.** Cada animación se muestra al desarrollador en movimiento, a tamaño y velocidad de juego, al borde de una plataforma y hacia los dos lados. Entra al juego recién con su aprobación explícita.
